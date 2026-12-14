@@ -35,12 +35,20 @@ pub fn operation_outcome(severity: &str, code: &str, diagnostics: &str) -> Value
 }
 
 /// Minimal FHIR R4 `CapabilityStatement` describing what this server does:
-/// read / search-type / create / update on each supported resource type.
+/// read / search-type / create / update on each supported resource type,
+/// plus the `Patient/$superbill` instance operation (issue #6) so a FHIR
+/// client can discover it from `/metadata` instead of only from the docs.
+///
+/// The operation `definition` is a relative `OperationDefinition` reference
+/// (like the `Patient/<id>/...` references used for audit entities): the
+/// codebase has no configured canonical base URL yet, so there is no
+/// absolute canonical to advertise. Swap in an absolute canonical when one
+/// is chosen.
 pub fn capability_statement() -> Value {
     let resources: Vec<Value> = SUPPORTED_TYPES
         .iter()
         .map(|t| {
-            json!({
+            let mut resource = json!({
                 "type": t,
                 "interaction": [
                     {"code": "read"},
@@ -48,7 +56,14 @@ pub fn capability_statement() -> Value {
                     {"code": "create"},
                     {"code": "update"},
                 ]
-            })
+            });
+            if *t == "Patient" {
+                resource["operation"] = json!([{
+                    "name": "superbill",
+                    "definition": "OperationDefinition/Patient-superbill",
+                }]);
+            }
+            resource
         })
         .collect();
 

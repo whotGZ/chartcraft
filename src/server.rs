@@ -1396,6 +1396,31 @@ mod tests {
         assert!(types.contains(&"ServiceRequest"));
         assert!(types.contains(&"DiagnosticReport"));
 
+        // Issue #6: the $superbill instance operation must be discoverable
+        // under Patient, and only there.
+        let patient = cap["rest"][0]["resource"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["type"] == "Patient")
+            .expect("Patient resource advertised");
+        let operations = patient["operation"].as_array().expect("Patient operations");
+        assert_eq!(operations.len(), 1);
+        assert_eq!(operations[0]["name"], "superbill");
+        assert_eq!(
+            operations[0]["definition"],
+            "OperationDefinition/Patient-superbill"
+        );
+        for resource in cap["rest"][0]["resource"].as_array().unwrap() {
+            if resource["type"] != "Patient" {
+                assert!(
+                    resource.get("operation").is_none(),
+                    "{} should not advertise operations",
+                    resource["type"]
+                );
+            }
+        }
+
         // M2: every resource must advertise the search-type interaction.
         for resource in cap["rest"][0]["resource"].as_array().unwrap() {
             let codes: Vec<&str> = resource["interaction"]
